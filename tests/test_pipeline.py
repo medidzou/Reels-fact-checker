@@ -73,6 +73,37 @@ def test_nothing_usable(monkeypatch, settings):
         run(pipeline.run_url(SOURCE, settings))
 
 
+YOUTUBE = Source("https://youtu.be/dQw4w9WgXcQ", "youtube")
+WATCH = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
+def test_blocked_youtube_is_transcribed_from_its_link(monkeypatch, settings):
+    monkeypatch.setattr(pipeline, "fetch_source", fake_fetch(remote_video_url=WATCH, caption="Liens de la chaîne"))
+    seen = []
+
+    def remote(url, s):
+        seen.append(url)
+        return Transcript("Ce qui est dit dans la vidéo.", "fr", "gemini")
+
+    monkeypatch.setattr(pipeline, "transcribe_remote_video", remote)
+    stages = []
+    result = run(pipeline.run_url(YOUTUBE, settings, stages.append))
+    assert seen == [WATCH]
+    assert (result["transcript"], result["method"]) == ("Ce qui est dit dans la vidéo.", "gemini")
+    assert result["caption"] == "Liens de la chaîne"
+    assert stages == ["fetching", "transcribing"]
+
+
+def test_blocked_youtube_too_long(monkeypatch, settings):
+    def long_video(source, workdir, s):
+        return FetchResult(platform="youtube", url=WATCH, duration=3 * 3600, remote_video_url=WATCH)
+
+    monkeypatch.setattr(pipeline, "fetch_source", long_video)
+    monkeypatch.setattr(pipeline, "transcribe_remote_video", lambda url, s: pytest.fail("should not transcribe"))
+    with pytest.raises(UserError, match="trop longue"):
+        run(pipeline.run_url(YOUTUBE, settings))
+
+
 def test_upload(settings, no_audio_work):
     stages = []
     result = run(pipeline.run_upload(b"data", "C:\\Users\\me\\clip.MOV", settings, stages.append))

@@ -12,7 +12,7 @@ from app.config import Settings
 from app.errors import UserError
 from app.fetch import FetchResult, fetch_source
 from app.sources import Source, parse_source
-from app.transcribe import transcribe
+from app.transcribe import transcribe, transcribe_remote_video
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,13 @@ async def run_url(source: Source, settings: Settings, on_stage: StageCallback = 
                 spoken = await _transcribe_media(fetched.audio_path, workdir, settings, on_stage)
                 if spoken.text or not fetched.post_text:
                     return _result(transcript=spoken.text, method=spoken.engine, language=spoken.language, **meta)
+            if fetched.remote_video_url:
+                limit = settings.max_duration_min
+                if fetched.duration and fetched.duration > limit * 60:
+                    raise UserError(f"Vidéo trop longue ({round(fetched.duration / 60)} min). Limite : {limit} min.")
+                on_stage("transcribing")
+                spoken = await asyncio.to_thread(transcribe_remote_video, fetched.remote_video_url, settings)
+                return _result(transcript=spoken.text, method=spoken.engine, language=spoken.language, **meta)
             if fetched.post_text:
                 meta["caption"] = None
                 return _result(transcript=fetched.post_text, method="post_text", language=fetched.language, **meta)

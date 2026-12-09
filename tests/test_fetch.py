@@ -18,6 +18,7 @@ class FakeYDL:
     info: dict = {}
     extract_error: str | None = None
     download_error: str | None = None
+    warnings: list[str] = []
     subtitle_payload = VTT.encode()
     last_opts: dict = {}
 
@@ -32,6 +33,8 @@ class FakeYDL:
         return False
 
     def extract_info(self, url, download=False):
+        for message in self.warnings:
+            self.opts["logger"].warning(message)
         if self.extract_error:
             raise yt_dlp.utils.DownloadError(self.extract_error)
         return dict(self.info)
@@ -52,6 +55,7 @@ def fake_ydl(monkeypatch):
     FakeYDL.info = {}
     FakeYDL.extract_error = None
     FakeYDL.download_error = None
+    FakeYDL.warnings = []
     FakeYDL.subtitle_payload = VTT.encode()
     monkeypatch.setattr(fetch.yt_dlp, "YoutubeDL", FakeYDL)
     monkeypatch.setattr(fetch.audio, "ffmpeg_dir", lambda: None)
@@ -151,6 +155,50 @@ def test_tweet_without_video_uses_post_text(tmp_path, settings, monkeypatch):
     result = fetch.fetch_source(Source("https://x.com/u/status/1", "x"), str(tmp_path), settings)
     assert result.post_text == "Juste du texte"
     assert result.author == "Auteur"
+
+
+def test_blocked_youtube_is_handed_to_gemini_not_shown_as_post(tmp_path, settings):
+    # On a datacenter IP YouTube returns the page (title, description) but no formats and no captions
+    FakeYDL.warnings = ["[youtube] dQw4w9WgXcQ: Sign in to confirm you're not a bot"]
+    FakeYDL.info = video_info(id="dQw4w9WgXcQ", formats=[], description="Liens de la chaîne",
+                              webpage_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    source = Source("https://youtu.be/dQw4w9WgXcQ?si=abc", "youtube")
+    result = fetch.fetch_source(source, str(tmp_path), settings)
+    assert result.remote_video_url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert result.post_text is None
+    assert result.caption == "Liens de la chaîne"
+
+
+def test_youtube_bot_check_error_is_handed_to_gemini(tmp_path, settings):
+    FakeYDL.extract_error = "ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm you're not a bot. Use --cookies"
+    result = fetch.fetch_source(Source("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube"), str(tmp_path), settings)
+    assert result.remote_video_url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
+def test_private_youtube_video_is_an_error(tmp_path, settings):
+    FakeYDL.extract_error = "ERROR: [youtube] dQw4w9WgXcQ: Private video"
+    with pytest.raises(UserError, match="bloque l'accès"):
+        fetch.fetch_source(Source("https://youtu.be/dQw4w9WgXcQ", "youtube"), str(tmp_path), settings)
+
+
+def test_video_site_without_formats_is_not_a_text_post(tmp_path, settings):
+    FakeYDL.info = video_info(formats=[], description="Description de la vidéo")
+    with pytest.raises(UserError):
+        fetch.fetch_source(Source("https://vimeo.com/123", "vimeo"), str(tmp_path), settings)
+
+
+@pytest.mark.parametrize(
+    "url, video_id, expected",
+    [
+        ("https://youtu.be/dQw4w9WgXcQ?si=x", None, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        ("https://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ", None, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        ("https://www.youtube.com/live/dQw4w9WgXcQ", None, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        ("https://www.youtube.com/@chaine", "dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        ("https://www.youtube.com/@chaine", None, None),
+    ],
+)
+def test_youtube_watch_url(url, video_id, expected):
+    assert fetch.youtube_watch_url(url, video_id) == expected
 
 
 def test_cookie_file_from_instagram_sessionid(tmp_path, settings):

@@ -30,6 +30,7 @@ class FakeGemini:
 
     def generate(self, *, model, contents, config):
         self.calls.append(model)
+        self.contents, self.config = contents, config
         if model in self.failing:
             raise RuntimeError("429 quota")
         return SimpleNamespace(text=self.payloads.pop(0))
@@ -104,3 +105,34 @@ def test_transcribe_all_engines_fail(chunks, settings, monkeypatch):
     monkeypatch.setattr(tr, "transcribe_gemini", broken)
     with pytest.raises(UserError, match="Réessaie"):
         tr.transcribe(chunks, settings)
+
+
+YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
+def test_remote_video_is_read_by_gemini_from_its_link(settings):
+    client = FakeGemini(['{"language": "en", "transcript": "We are no strangers to love."}'])
+    result = tr.transcribe_remote_video(YOUTUBE, settings, client=client)
+    assert (result.text, result.language, result.engine) == ("We are no strangers to love.", "en", "gemini")
+    video = client.contents[0]
+    assert video.file_data.file_uri == YOUTUBE
+    assert video.video_metadata.fps == tr.REMOTE_VIDEO_FPS
+    assert client.config.media_resolution.name == "MEDIA_RESOLUTION_LOW"
+
+
+def test_remote_video_tries_the_next_model(settings):
+    client = FakeGemini(['{"language": "en", "transcript": "hi"}'], failing_models={"gemini-3.5-flash-lite"})
+    assert tr.transcribe_remote_video(YOUTUBE, settings, client=client).text == "hi"
+    assert client.calls == ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+
+
+def test_remote_video_needs_a_gemini_key(settings):
+    settings.gemini_api_key = ""
+    with pytest.raises(UserError, match="GEMINI_API_KEY"):
+        tr.transcribe_remote_video(YOUTUBE, settings, client=FakeGemini([]))
+
+
+def test_remote_video_failure_asks_for_the_file(settings):
+    client = FakeGemini([], failing_models={"gemini-3.5-flash-lite", "gemini-3.5-flash"})
+    with pytest.raises(UserError, match="envoie le fichier"):
+        tr.transcribe_remote_video(YOUTUBE, settings, client=client)

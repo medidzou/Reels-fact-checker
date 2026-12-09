@@ -29,6 +29,13 @@ MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 CAPTION_MAX_CHARS = 5000
 
+# On these sites a link always points to a video: "no formats" means the site blocked us, not a text post.
+VIDEO_ONLY_PLATFORMS = {"youtube", "vimeo", "twitch", "dailymotion"}
+# yt-dlp messages that mean YouTube refused this server (datacenter IP), not that the video is gone.
+_YOUTUBE_BLOCK_HINTS = ("sign in", "not a bot", "confirm you", "login", "log in", "po token", "po_token",
+                        "requested format", "no formats", "only images", "challenge", "unable to extract")
+_YOUTUBE_ID_RE = re.compile(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/|/v/)([A-Za-z0-9_-]{11})")
+
 
 @dataclass
 class FetchResult:
@@ -43,9 +50,16 @@ class FetchResult:
     subtitles_auto: bool = False
     audio_path: Optional[str] = None
     post_text: Optional[str] = None
+    # A public video link that the transcription engine can read itself (YouTube blocked our download)
+    remote_video_url: Optional[str] = None
 
 
 class _QuietLogger:
+    """Keeps yt-dlp quiet but records its warnings: they explain why formats are missing."""
+
+    def __init__(self) -> None:
+        self.warnings: list[str] = []
+
     def debug(self, msg: str) -> None:
         pass
 
@@ -53,10 +67,19 @@ class _QuietLogger:
         pass
 
     def warning(self, msg: str) -> None:
-        logger.debug("yt-dlp: %s", msg)
+        self.warnings.append(msg)
+        logger.info("yt-dlp: %s", msg)
 
     def error(self, msg: str) -> None:
-        logger.debug("yt-dlp: %s", msg)
+        logger.info("yt-dlp: %s", msg)
+
+
+def youtube_watch_url(url: str, video_id: Optional[str] = None) -> Optional[str]:
+    """Canonical watch URL (the form Gemini accepts) for any YouTube link."""
+    if not (video_id and re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id)):
+        match = _YOUTUBE_ID_RE.search(url)
+        video_id = match.group(1) if match else None
+    return f"https://www.youtube.com/watch?v={video_id}" if video_id else None
 
 
 # --------------------------------------------------------------------------- cookies
@@ -103,7 +126,7 @@ def friendly_error(message: str) -> str:
 # --------------------------------------------------------------------------- yt-dlp
 
 
-def _ydl_opts(workdir: str, cookies: Optional[str]) -> dict[str, Any]:
+def _ydl_opts(workdir: str, cookies: Optional[str], log: Optional[_QuietLogger] = None) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "format": "bestaudio/best",
         "outtmpl": os.path.join(workdir, "media.%(ext)s"),
@@ -116,7 +139,7 @@ def _ydl_opts(workdir: str, cookies: Optional[str]) -> dict[str, Any]:
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
-        "logger": _QuietLogger(),
+        "logger": log or _QuietLogger(),
         "http_headers": {"User-Agent": BROWSER_UA},
     }
     ffmpeg_dir = audio.ffmpeg_dir()
@@ -307,8 +330,9 @@ def fetch_source(source: Source, workdir: str, settings: Settings) -> FetchResul
     """
     result = FetchResult(platform=source.platform, url=source.url)
     cookies = cookie_file(settings, workdir, source.platform)
+    log = _QuietLogger()
 
-    with yt_dlp.YoutubeDL(_ydl_opts(workdir, cookies)) as ydl:
+    with yt_dlp.YoutubeDL(_ydl_opts(workdir, cookies, log)) as ydl:
         try:
             info = ydl.extract_info(source.url, download=False)
         except yt_dlp.utils.DownloadError as exc:
@@ -340,6 +364,14 @@ def fetch_source(source: Source, workdir: str, settings: Settings) -> FetchResul
                 return result
 
         if not (entry.get("formats") or entry.get("url")):
+            reason = " ".join(log.warnings) or "no formats"
+            if source.platform == "youtube":
+                result.remote_video_url = youtube_watch_url(result.url, entry.get("id"))
+                if result.remote_video_url:
+                    logger.info("YouTube gave no formats, handing the link to the transcription engine")
+                    return result
+            if source.platform in VIDEO_ONLY_PLATFORMS:
+                raise UserError(friendly_error(reason if reason != "no formats" else "login required"))
             result.post_text = result.caption
             if not result.post_text:
                 fallback = fetch_post_text(source)
@@ -370,13 +402,17 @@ def fetch_source(source: Source, workdir: str, settings: Settings) -> FetchResul
 def _recover(source: Source, workdir: str, result: FetchResult, error: str) -> FetchResult:
     """yt-dlp failed: try the platform-specific fallbacks before giving up."""
     logger.info("yt-dlp failed for %s: %s", source.url, error)
+    low = error.lower()
+    if source.platform == "youtube" and any(k in low for k in _YOUTUBE_BLOCK_HINTS):
+        result.remote_video_url = youtube_watch_url(result.url or source.url) or youtube_watch_url(source.url)
+        if result.remote_video_url:
+            return result
     if source.platform == "instagram":
         media = instagram_embed_media(source.url, workdir)
         if media:
             result.audio_path = media
             return result
-    low = error.lower()
-    if any(k in low for k in ("no video", "no media", "unsupported url", "no formats", "there's no video")):
+    if source.platform not in VIDEO_ONLY_PLATFORMS and any(k in low for k in ("no video", "no media", "unsupported url", "no formats", "there's no video")):
         fallback = fetch_post_text(source)
         if fallback:
             result.post_text, title, author = fallback
