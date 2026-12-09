@@ -1,14 +1,16 @@
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
 .env
 .venv/
 venv/
 data/
+*.log
+.claude/
+
+# private notes, never committed
 .handoff
 *.handoff
 handoff.md
 EXPLICATION_PROJET.md
-*.log
 graphify-out/

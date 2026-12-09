@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Transcript</title>
+  <meta name="description" content="Colle un lien Instagram, YouTube, TikTok, X ou Facebook : récupère ce qui est dit, prêt à ouvrir dans ChatGPT, Claude ou Gemini.">
+  <meta name="theme-color" content="#121722">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="wordmark">Transcript</span>
+    <button type="button" class="link-button" id="history-open">Historique</button>
+  </header>
+
+  <main class="page">
+    <section class="intake" aria-labelledby="intake-title">
+      <h1 id="intake-title">Colle un lien, récupère ce qui est dit.</h1>
+      <p class="intake-hint">Reel, YouTube, TikTok, X, Facebook… ou une vidéo de ta galerie.</p>
+
+      <form id="link-form" class="link-form" autocomplete="off">
+        <label class="visually-hidden" for="link-input">Lien à transcrire</label>
+        <input id="link-input" name="url" type="text" inputmode="url" enterkeyhint="go"
+               placeholder="https://www.instagram.com/reel/…" spellcheck="false">
+        <div class="form-actions">
+          <button type="submit" class="primary" id="submit-button">Transcrire</button>
+          <button type="button" class="secondary" id="paste-button" hidden>Coller et transcrire</button>
+          <label class="secondary file-label" for="file-input">Envoyer un fichier</label>
+          <input id="file-input" type="file" accept="video/*,audio/*" class="visually-hidden">
+        </div>
+      </form>
+      <p id="message" class="message" role="alert" hidden></p>
+    </section>
+
+    <section id="progress" class="progress" aria-live="polite" hidden>
+      <ol class="steps">
+        <li data-step="fetching">Récupération</li>
+        <li data-step="transcribing">Transcription</li>
+        <li data-step="done">Prêt</li>
+      </ol>
+      <p class="progress-line"><span id="progress-label">En attente…</span> <span id="progress-time" class="muted"></span></p>
+      <div class="progress-track"><div class="progress-bar"></div></div>
+    </section>
+
+    <article id="result" class="sheet" hidden aria-labelledby="sheet-title">
+      <header class="sheet-head">
+        <p class="sheet-platform" id="sheet-platform"></p>
+        <h2 class="sheet-title" id="sheet-title"></h2>
+        <p class="sheet-details" id="sheet-details"></p>
+        <a class="sheet-source" id="sheet-source" target="_blank" rel="noopener noreferrer" hidden>Voir l'original</a>
+      </header>
+      <p class="sheet-notice" id="sheet-notice" hidden></p>
+      <div class="sheet-text" id="sheet-text"></div>
+      <details class="sheet-caption" id="sheet-caption" hidden>
+        <summary>Légende du post</summary>
+        <p id="sheet-caption-text"></p>
+      </details>
+    </article>
+  </main>
+
+  <nav id="actions" class="actions" aria-label="Utiliser le transcript" hidden>
+    <div class="actions-inner">
+      <button type="button" class="action action-copy" data-action="copy">Copier</button>
+      <button type="button" class="action" data-action="chatgpt">ChatGPT</button>
+      <button type="button" class="action" data-action="claude">Claude</button>
+      <button type="button" class="action" data-action="gemini">Gemini</button>
+      <button type="button" class="action" data-action="share" hidden>Partager…</button>
+      <button type="button" class="action" data-action="download">.txt</button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="history-dialog" class="panel" aria-labelledby="history-title">
+    <div class="panel-head">
+      <h2 id="history-title">Historique</h2>
+      <button type="button" class="link-button" id="history-close">Fermer</button>
+    </div>
+    <p class="muted panel-note">Gardé seulement sur cet appareil.</p>
+    <ul id="history-list" class="history-list"></ul>
+    <p id="history-empty" class="muted">Tes transcripts apparaîtront ici.</p>
+    <button type="button" class="link-button danger" id="history-clear" hidden>Effacer l'historique</button>
+  </dialog>
+
+  <dialog id="key-dialog" class="panel" aria-labelledby="key-title">
+    <form method="dialog" id="key-form">
+      <h2 id="key-title">Clé d'accès</h2>
+      <p class="muted">Cette app est privée. Entre la clé définie dans <code>APP_ACCESS_KEY</code> ; elle sera gardée sur cet appareil.</p>
+      <label class="visually-hidden" for="key-input">Clé d'accès</label>
+      <input id="key-input" type="password" autocomplete="current-password" required>
+      <div class="form-actions">
+        <button type="submit" class="primary" value="ok">Enregistrer</button>
+        <button type="submit" class="secondary" value="cancel" formnovalidate>Annuler</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

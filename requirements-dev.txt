@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=9.2
+# Local only: downloads an ffmpeg build when none is installed (the Docker image has its own)
+static-ffmpeg>=3.0
