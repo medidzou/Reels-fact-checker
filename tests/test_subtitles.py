@@ -76,6 +76,18 @@ def test_automatic_captions_only_in_original_language():
     assert (lang, auto) == ("fr", True)
 
 
+def test_auto_dubbed_video_uses_the_spoken_language_track():
+    # Auto-dubbed YouTube videos list one "-orig" caption track per audio language (real case: w4Gg6yh8lHo)
+    dubbed = {lang: _track() for lang in ("bn-orig", "nl-orig", "en-orig", "fr-orig", "bn", "en", "fr")}
+    lang, _t, auto = choose_track({"language": "en-US", "automatic_captions": dubbed})
+    assert (lang, auto) == ("en", True)
+
+
+def test_auto_dubbed_video_without_known_language_is_skipped():
+    dubbed = {lang: _track() for lang in ("bn-orig", "en-orig", "fr-orig")}
+    assert choose_track({"automatic_captions": dubbed}) is None
+
+
 def test_translated_automatic_captions_are_ignored():
     assert choose_track({"automatic_captions": {"de": _track(), "es": _track()}}) is None
 

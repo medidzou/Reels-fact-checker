@@ -65,9 +65,14 @@ def choose_track(info: dict[str, Any]) -> Optional[tuple[str, dict[str, Any], bo
         if isinstance(tracks, list)
     }
     if auto:
-        candidates = [lang for lang in auto if lang.endswith("-orig")]
+        # Auto-dubbed videos carry one "-orig" track per dubbed audio language: keep the spoken one.
+        orig = [lang for lang in auto if lang.endswith("-orig")]
+        candidates = []
         if spoken:
+            candidates += [lang for lang in orig if _base_lang(lang.removesuffix("-orig")) == _base_lang(spoken)]
             candidates += [lang for lang in auto if lang.lower() == spoken]
+        if len(orig) == 1:
+            candidates += orig
         for lang in candidates:
             track = _pick_format(auto[lang])
             if track:
