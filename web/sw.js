@@ -1,7 +1,7 @@
 "use strict";
 
 // Keeps the app shell available offline and quick to open. API calls always go to the network.
-const CACHE = "transcript-shell-v1";
+const CACHE = "transcript-shell-v2";
 const SHELL = ["/", "/styles.css", "/app.js", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
