@@ -240,7 +240,10 @@ function hideProgress() {
 function detailsLine(result) {
   const source = result.source || {};
   const parts = [];
-  if (source.author) parts.push(`Par ${source.author}`);
+  // The platform leads the line ("Sur YouTube"); a file or a plain web page has no "Sur".
+  const platform = PLATFORMS[source.platform];
+  if (platform) parts.push(["upload", "generic"].includes(source.platform) ? platform : `Sur ${platform}`);
+  if (source.author) parts.push(`par ${source.author}`);
   const duration = formatDuration(source.duration);
   if (duration) parts.push(duration);
   if (METHODS[result.method]) parts.push(METHODS[result.method]);
@@ -253,7 +256,6 @@ function detailsLine(result) {
 function render(result) {
   state.current = result;
   const source = result.source || {};
-  $("#sheet-platform").textContent = PLATFORMS[source.platform] || "Média";
   $("#sheet-title").textContent = source.title || "";
   $("#sheet-details").textContent = detailsLine(result);
 

@@ -80,7 +80,7 @@ svg {
   min-height: 44px;
   color: var(--ink);
   text-decoration: none;
-  font: 600 1.3rem/1 var(--font-text);
+  font: 600 1.25rem/1 var(--font-text);
   letter-spacing: -0.01em;
 }
 
@@ -97,7 +97,7 @@ svg {
   border-radius: 10px;
   background: transparent;
   color: var(--ink);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -161,7 +161,7 @@ input[type="password"] {
   border-radius: 12px;
   background: #FAFBF8;
   color: var(--ink);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 input::placeholder { color: #66705E; }
 input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgba(35, 64, 176, 0.18); }
@@ -172,7 +172,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
   border-radius: 12px;
   background: var(--alert-bg);
   color: var(--alert);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 /* ------------------------------------------------------------------ buttons */
@@ -188,7 +188,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -209,7 +209,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
 
 .has-paste .submit-button { border-color: var(--ink); font-weight: 600; }
 
-.button-large { min-height: 56px; border-radius: 14px; font-size: 1.06rem; }
+.button-large { min-height: 56px; border-radius: 14px; font-size: 1.0625rem; }
 
 .button-dashed {
   border-style: dashed;
@@ -249,7 +249,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
   gap: 0.75rem;
   padding: 0.5rem 0;
   border: 0;
-  border-top: 1px solid #D9DFD0;
+  border-top: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -322,7 +322,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
 
 .source-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .source-platform { font-size: 0.8125rem; color: var(--ink-dim); }
-.source-url { font-size: 0.95rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.source-url { font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .steps {
   list-style: none;
@@ -335,8 +335,8 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
 .steps::before { left: 31px; }
 
 .steps li { position: relative; display: flex; flex-direction: column; gap: 0.25rem; }
-.steps h3 { margin: 0; font-size: 1.06rem; font-weight: 600; line-height: 26px; color: var(--ink-dim); }
-.steps p { margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--ink-dim); }
+.steps h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 26px; color: var(--ink-dim); }
+.steps p { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: var(--ink-dim); }
 
 .step-mark {
   position: absolute;
@@ -386,24 +386,15 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
 /* ------------------------------------------------------------------ result */
 
 .result-head {
-  padding: 0.6rem 0.25rem 0;
+  padding: 0.9rem 0.25rem 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.4rem;
-}
-
-.platform-pill {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #FFFFFF;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  gap: 0.5rem;
 }
 
 .result-title {
-  margin: 0.25rem 0 0;
+  margin: 0;
   font: 600 1.75rem/1.15 var(--font-text);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
@@ -416,7 +407,8 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 0.25rem;
+  padding: 0.7rem 0; /* 44px tall tap target without growing the line */
+  margin: -0.7rem 0 -0.7rem 0.25rem;
   color: var(--ink);
   font-weight: 500;
   white-space: nowrap;
@@ -438,6 +430,17 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
 }
 .sheet-text:empty { display: none; }
 
+/* On a phone the transcript is the page itself: paper to the screen edges, so lines run longer. */
+@media (max-width: 39.99rem) {
+  .sheet-text {
+    margin: 1rem -1rem 0;
+    padding: 1.25rem 1.25rem 1.5rem 2.75rem;
+    border-radius: 0;
+    font-size: 1.0625rem;
+  }
+  .sheet-text::before { left: 26px; }
+}
+
 .caption {
   margin-top: 0.75rem;
   border: 1px solid var(--line);
@@ -450,7 +453,7 @@ input:focus { border-color: var(--pen); outline: none; box-shadow: 0 0 0 3px rgb
   justify-content: space-between;
   min-height: 48px;
   padding: 0 1rem;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   list-style: none;
   cursor: pointer;
@@ -595,7 +598,7 @@ code {
 
   .result-head { padding-top: 0; }
   .result-title { font-size: 2.125rem; }
-  .result-details { font-size: 0.95rem; }
+  .result-details { font-size: 0.9375rem; }
 
   .actions {
     position: static;
@@ -608,13 +611,12 @@ code {
     box-shadow: none;
     flex-direction: row;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
+    justify-content: space-between; /* tools on the right when they fit, under the AI buttons when not */
+    gap: 0.5rem 1rem;
   }
-  .actions-label { font-size: 0.875rem; margin-right: 0.25rem; }
-  .actions-tools { margin-left: auto; }
+  .actions-label { flex-basis: 100%; font-size: 0.875rem; }
   .actions-ai .button,
-  .actions-tools .button { flex: none; min-height: 44px; padding: 0 1.1rem; }
+  .actions-tools .button { flex: none; min-height: 44px; padding: 0 1rem; }
   .wide-only { display: inline; }
 
   .sheet-text { margin-top: 1rem; font-size: 1.25rem; line-height: 1.7; }
