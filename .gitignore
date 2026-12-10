@@ -14,3 +14,7 @@ data/
 handoff.md
 EXPLICATION_PROJET.md
 graphify-out/
+
+# Instagram export and the transcripts made from it (their own private repo)
+exports/
+transcripts/

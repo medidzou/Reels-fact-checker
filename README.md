@@ -76,6 +76,22 @@ L'app tourne sur http://localhost:8000. Sans ffmpeg installé, `static-ffmpeg` e
 - Bot Telegram sans URL publique : `.venv\Scripts\python -m app.telegram_bot` (mode polling).
 - Tests : `.venv\Scripts\python -m pytest`.
 
+## Transcrire tes enregistrements Instagram
+
+Pour transformer tous les posts que tu as enregistrés sur Instagram en fichiers Markdown, un par post, qu'un agent peut ensuite lire :
+
+1. Demande tes données à Instagram : Espace Comptes → Vos informations et autorisations → Télécharger vos informations → ton compte → Certaines de vos informations → **Enregistrements** → Télécharger sur l'appareil, période « Depuis le début », format **JSON**. Range le .zip reçu dans `exports\`.
+2. Dans `.env`, remplis `GROQ_API_KEY` et/ou `GEMINI_API_KEY`, et `INSTAGRAM_COOKIES` (le `sessionid` d'une session Instagram connectée).
+3. Lance :
+
+```powershell
+.venv\Scripts\python -m app.batch exports\<export>.zip --list      # ce que contient l'export, rien n'est téléchargé
+.venv\Scripts\python -m app.batch exports\<export>.zip --limit 3   # un essai sur 3 posts
+.venv\Scripts\python -m app.batch exports\<export>.zip             # tout
+```
+
+Les fichiers arrivent dans `transcripts\` : `reels\<date>_<code>.md`, `index.md` et `state.json`. Relancer la même commande reprend où elle en était : elle ne traite que les nouveaux posts et réessaie les échecs (3 fois au plus). Après 5 échecs d'affilée (cookie expiré, Instagram qui bloque, quotas du jour épuisés), elle s'arrête : relance-la plus tard. Les dossiers `exports\` et `transcripts\` ne sont jamais commités dans ce repo.
+
 ## Structure
 
 ```
@@ -89,6 +105,7 @@ app/
   transcribe.py    Groq Whisper, puis Gemini
   jobs.py          tâches en mémoire suivies par l'app
   telegram_bot.py  bot Telegram
+  batch.py         transcription en lot des enregistrements Instagram (instagram_export.py lit l'export)
 web/               app installable (HTML, CSS, JS sans dépendance)
 tests/
 ```
