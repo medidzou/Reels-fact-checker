@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 import json
 import logging
@@ -122,7 +122,7 @@ def render_post(post: SavedPost, result: dict[str, Any], today: str) -> str:
         "author": author,
         "saved_at": post.saved_date,
         "collections": post.collections,
-        "theme": classify(post),
+        "theme": classify(post if post.caption else replace(post, caption=caption)),
         "hashtags": post.hashtags,
         "duration_s": source.get("duration"),
         "language": result.get("language"),

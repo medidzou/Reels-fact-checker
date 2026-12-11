@@ -92,3 +92,20 @@ def test_batch_inbox_transcribes_and_closes(github, settings, tmp_path, monkeypa
 def test_batch_needs_export_or_inbox(capsys):
     with pytest.raises(SystemExit):
         batch.main([])
+
+
+def test_share_links_are_resolved():
+    seen = []
+
+    def resolve(url):
+        seen.append(url)
+        return "https://www.instagram.com/reel/DgynkLsxSOI/?cnvx=abc"
+
+    posts, numbers = inbox.parse_issues([issue(1, "https://www.instagram.com/share/_wp3BhFbF")], resolve)
+    assert seen == ["https://www.instagram.com/share/_wp3BhFbF"]
+    assert posts[0].url == "https://www.instagram.com/reel/DgynkLsxSOI/" and numbers == {"DgynkLsxSOI": [1]}
+
+
+def test_share_link_that_does_not_resolve_is_skipped():
+    posts, _ = inbox.parse_issues([issue(1, "https://www.instagram.com/share/xyz")], lambda url: url)
+    assert posts == []

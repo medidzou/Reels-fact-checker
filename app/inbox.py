@@ -7,7 +7,9 @@ issues, transcribes their reels, and closes the issues of the reels that are don
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
+import re
 import shutil
 import subprocess
 from typing import Any, Optional
@@ -20,6 +22,19 @@ from app.instagram_export import POST_RE, SavedPost, canonical_url
 
 API = "https://api.github.com"
 FROM_PHONE = "envoyé depuis le téléphone"
+# The iPhone share sheet gives short links (instagram.com/share/<id>) that redirect to the post
+SHARE_RE = re.compile(r"https?://(?:www\.)?instagram\.com/share/(?:(?:p|reel|reels|tv)/)?[A-Za-z0-9_-]+/?", re.I)
+Resolver = Callable[[str], str]
+
+
+def resolve_share_link(url: str) -> str:
+    """Where an Instagram share link points (one request to instagram.com, redirect not followed)."""
+    try:
+        resp = httpx.get(url, follow_redirects=False, timeout=15,
+                         headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"})
+    except httpx.HTTPError:
+        return url
+    return resp.headers.get("location", url) if resp.is_redirect else url
 
 
 def find_post_link(text: str) -> Optional[tuple[str, str]]:
@@ -72,12 +87,18 @@ def _open_issues(client: httpx.Client, repo: str) -> list[dict[str, Any]]:
     return issues
 
 
-def parse_issues(issues: list[dict[str, Any]]) -> tuple[list[SavedPost], dict[str, list[int]]]:
+def parse_issues(
+    issues: list[dict[str, Any]], resolve: Resolver = resolve_share_link
+) -> tuple[list[SavedPost], dict[str, list[int]]]:
     """The posts the issues point to, and the issue numbers of each post (it may be sent twice)."""
     posts: dict[str, SavedPost] = {}
     numbers: dict[str, list[int]] = {}
     for issue in issues:
-        found = find_post_link(f"{issue.get('title') or ''} {issue.get('body') or ''}")
+        text = f"{issue.get('title') or ''} {issue.get('body') or ''}"
+        found = find_post_link(text)
+        if not found:
+            share = SHARE_RE.search(text)
+            found = find_post_link(resolve(share.group(0))) if share else None
         if not found:
             continue
         url, code = found
