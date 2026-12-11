@@ -21,7 +21,10 @@ SAVED_POSTS = "saved_posts.json"
 SAVED_COLLECTIONS = "saved_collections.json"
 
 POST_RE = re.compile(r"https?://(?:www\.)?instagram\.com/(?:[A-Za-z0-9_.]+/)?(p|reels?|tv)/([A-Za-z0-9_-]{5,})", re.I)
-AUTHOR_LABELS = {"username", "author", "owner", "nom d'utilisateur", "auteur"}
+AUTHOR_LABELS = {"username", "author", "owner", "nom d'utilisateur", "auteur", "nom de profil", "profile name"}
+CAPTION_LABELS = {"légende", "caption"}
+OWNER_TITLES = {"propriétaire", "owner"}
+HASHTAG_TITLES = {"hashtags"}
 NAME_LABELS = {"name", "nom", "collection"}
 
 
@@ -36,6 +39,8 @@ class SavedPost:
     author: Optional[str] = None
     saved_at: Optional[int] = None  # unix seconds
     collections: list[str] = field(default_factory=list)
+    caption: Optional[str] = None
+    hashtags: list[str] = field(default_factory=list)
 
     @property
     def saved_date(self) -> Optional[str]:
@@ -117,16 +122,51 @@ def _labelled(record: Any) -> Iterator[tuple[str, str]]:
 
 def _label_value(record: Any, labels: set[str]) -> Optional[str]:
     for label, value in _labelled(record):
-        if label.strip().lower() in labels and value.strip() and not POST_RE.search(value):
+        if fix_text(label).strip().lower() in labels and value.strip() and not POST_RE.search(value):
             return fix_text(value.strip())
     return None
 
 
+def _titled(record: Any, titles: set[str]) -> Iterator[Any]:
+    """The ``dict`` parts of blocks such as {"title": "Propriétaire", "dict": [...]} (2025 export layout)."""
+    if isinstance(record, dict):
+        title = record.get("title")
+        if isinstance(title, str) and fix_text(title).strip().lower() in titles:
+            yield record.get("dict") or []
+        for value in record.values():
+            if isinstance(value, (dict, list)):
+                yield from _titled(value, titles)
+    elif isinstance(record, list):
+        for value in record:
+            yield from _titled(value, titles)
+
+
 def _author(record: Any) -> Optional[str]:
+    for block in _titled(record, OWNER_TITLES):
+        found = _label_value(block, AUTHOR_LABELS)
+        if found:
+            return found
     title = record.get("title") if isinstance(record, dict) else None
     if isinstance(title, str) and title.strip() and title.strip().lower() != "collection":
         return fix_text(title.strip())
     return _label_value(record, AUTHOR_LABELS)
+
+
+def _caption(record: Any) -> Optional[str]:
+    for label, value in _labelled(record):
+        if fix_text(label).strip().lower() in CAPTION_LABELS and value.strip():
+            return fix_text(value.strip())
+    return None
+
+
+def _hashtags(record: Any) -> list[str]:
+    tags: list[str] = []
+    for block in _titled(record, HASHTAG_TITLES):
+        for _, value in _labelled(block):
+            tag = fix_text(value).strip().lstrip("#").lower()
+            if tag and tag not in tags:
+                tags.append(tag)
+    return tags
 
 
 def _links(record: Any) -> list[tuple[str, str]]:
@@ -140,9 +180,11 @@ def parse_saved_posts(data: Any) -> list[SavedPost]:
         if not links:
             continue
         author, saved_at = _author(record), _first_timestamp(record)
+        caption, hashtags = _caption(record), _hashtags(record)
         for kind, code in links:
             if code not in posts:
-                posts[code] = SavedPost(code, canonical_url(kind, code), author, saved_at)
+                posts[code] = SavedPost(code, canonical_url(kind, code), author, saved_at,
+                                        caption=caption, hashtags=hashtags)
     return list(posts.values())
 
 

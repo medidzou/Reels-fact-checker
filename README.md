@@ -92,6 +92,32 @@ Pour transformer tous les posts que tu as enregistrés sur Instagram en fichiers
 
 Les fichiers arrivent dans `transcripts\` : `reels\<date>_<code>.md`, `index.md` et `state.json`. Relancer la même commande reprend où elle en était : elle ne traite que les nouveaux posts et réessaie les échecs (3 fois au plus). Après 5 échecs d'affilée (cookie expiré, Instagram qui bloque, quotas du jour épuisés), elle s'arrête : relance-la plus tard. Les dossiers `exports\` et `transcripts\` ne sont jamais commités dans ce repo.
 
+### Trier par thème avant de transcrire
+
+`--themes` compte les posts par thème, deviné d'après leur légende, leurs hashtags et leur auteur (rien n'est téléchargé). `--only ia-code,cybersecurite` ne garde que ces thèmes, pour `--list` comme pour la transcription.
+
+### Ajouter un reel depuis l'iPhone
+
+Un Raccourci iOS ouvre un ticket (issue) dans le repo GitHub privé `reels-transcripts`, avec le lien du reel pour titre. C'est un seul appel à GitHub : environ une seconde, puis tu continues à scroller. Sur le PC, `python -m app.batch --inbox` transcrit les reels des tickets ouverts et ferme ceux qui sont faits (on peut le combiner avec un export).
+
+**1. Le jeton GitHub (une fois).** Sur github.com : photo de profil → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+- Nom : `Raccourci iPhone` ; expiration : 1 an.
+- Repository access : **Only select repositories** → `reels-transcripts`.
+- Permissions → Repository permissions → **Issues : Read and write**. Rien d'autre.
+- Copie le jeton (il commence par `github_pat_`) : il ne s'affiche qu'une fois.
+
+**2. Le Raccourci, sur l'iPhone, dans l'app Raccourcis.**
+1. **+** pour créer un raccourci, nommé `Transcript`.
+2. Touche **ⓘ** en bas, active **Afficher dans la feuille de partage**. Dans « Reçoit », garde seulement **URL** et **Texte**.
+3. Ajoute l'action **Obtenir le contenu de l'URL** :
+   - URL : `https://api.github.com/repos/medidzou/reels-transcripts/issues`
+   - Touche la flèche pour déplier. Méthode : **POST**
+   - En-têtes : `Authorization` avec la valeur `Bearer ` suivie du jeton (un espace après Bearer), et `Accept` avec la valeur `application/vnd.github+json`
+   - Corps de la requête : **JSON**, ajoute un champ **Texte** nommé `title` avec la valeur **Entrée du raccourci**
+4. Ajoute l'action **Afficher la notification**, avec le texte `Ajouté à la liste`.
+
+Ensuite, dans Instagram : **Partager** → **Transcript**. La liste est visible dans l'onglet Issues du repo.
+
 ## Structure
 
 ```

@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     cookies_file: str = ""
     instagram_cookies: str = ""
 
+    # "To transcribe" list: issues opened from the iPhone Shortcut in this GitHub repository (read by the batch)
+    github_token: str = ""  # empty: use the signed-in GitHub CLI (gh auth token)
+    inbox_repo: str = "medidzou/reels-transcripts"
+
     # Limits
     max_upload_mb: int = 25
     max_duration_min: int = 60

@@ -207,3 +207,22 @@ def test_transcribe_post_goes_through_the_pipeline(monkeypatch, settings):
     asyncio.run(batch.transcribe_post(post("AbcReel1"), settings))
     assert seen["source"].url == "https://www.instagram.com/reel/AbcReel1/"
     assert seen["source"].platform == "instagram"
+
+
+def test_clean_leftovers_removes_only_old_media_folders(tmp_path, monkeypatch):
+    import os
+    import tempfile
+    import time
+
+    from app.batch import clean_leftovers
+
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    old, fresh, other = tmp_path / "transcript-old", tmp_path / "transcript-new", tmp_path / "keep-me"
+    for folder in (old, fresh, other):
+        folder.mkdir()
+        (folder / "audio.m4a").write_bytes(b"x")
+    past = time.time() - 7200
+    os.utime(old, (past, past))
+    os.utime(other, (past, past))
+    assert clean_leftovers() == 1
+    assert not old.exists() and fresh.exists() and other.exists()

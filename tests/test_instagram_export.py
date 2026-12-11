@@ -114,3 +114,28 @@ def test_fix_text_and_canonical_url():
     assert fix_text("emoji 🎬") == "emoji 🎬"
     assert canonical_url("TV", "abc12") == "https://www.instagram.com/tv/abc12/"
     assert canonical_url("reels", "abc12") == "https://www.instagram.com/reel/abc12/"
+
+
+def test_2025_layout_reads_caption_author_and_hashtags():
+    data = [{
+        "timestamp": 1796885883,
+        "media": [],
+        "label_values": [
+            {"label": "URL", "value": "https://www.instagram.com/reel/DgwJk9zvRnI/"},
+            {"label": "LÃ©gende", "value": "I tested prompts on Claude Code #claudecode"},
+            {"label": "Titre", "value": ""},
+            {"dict": [{"dict": [{"label": "Nom", "value": "claudecode"}], "title": ""},
+                      {"dict": [{"label": "Nom", "value": "AI"}], "title": ""}], "title": "Hashtags"},
+            {"dict": [{"dict": [{"label": "URL", "value": ""}, {"label": "Nom", "value": "Hassan"},
+                                {"label": "Nom de profil", "value": "hassan.builds_"}], "title": ""}],
+             "title": "PropriÃ©taire"},
+            {"dict": [], "title": "Partenaire de marque"},
+        ],
+    }]
+    from app.instagram_export import parse_saved_posts
+
+    [post] = parse_saved_posts(data)
+    assert post.shortcode == "DgwJk9zvRnI"
+    assert post.author == "hassan.builds_"
+    assert post.caption.startswith("I tested prompts")
+    assert post.hashtags == ["claudecode", "ai"]

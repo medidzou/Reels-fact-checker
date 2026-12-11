@@ -3,6 +3,9 @@
 Run it from the project folder, with GROQ_API_KEY / GEMINI_API_KEY and INSTAGRAM_COOKIES in .env:
 
     python -m app.batch exports/instagram.zip --list      # what the export holds, nothing downloaded
+    python -m app.batch exports/instagram.zip --themes    # how many posts per theme
+    python -m app.batch exports/instagram.zip --only ia-code,cybersecurite   # only these themes
+    python -m app.batch --inbox                           # the links sent from the phone
     python -m app.batch exports/instagram.zip --limit 3   # a try on three posts
     python -m app.batch exports/instagram.zip             # everything; run it again to resume
 
@@ -28,9 +31,11 @@ from typing import Any, Optional
 
 from app.config import Settings, get_settings
 from app.errors import UserError
+from app.inbox import close_done, read_inbox
 from app.instagram_export import ExportError, SavedPost, read_export
 from app.pipeline import NO_SPEECH, run_url
 from app.sources import parse_source
+from app.themes import LABELS, OTHER, THEMES, by_theme, classify
 
 MAX_ATTEMPTS = 3              # a post that failed this many times is left aside
 MAX_CONSECUTIVE_FAILURES = 5  # Instagram blocking, expired cookie or daily quota: stop and resume later
@@ -107,7 +112,7 @@ def render_post(post: SavedPost, result: dict[str, Any], today: str) -> str:
     author = source.get("author") or post.author
     method = result.get("method")
     transcript = (result.get("transcript") or "").strip()
-    caption = (result.get("caption") or "").strip()
+    caption = (result.get("caption") or post.caption or "").strip()
     if method == "post_text":  # a photo or carousel: the only text is the caption
         caption, transcript = transcript, ""
 
@@ -117,6 +122,8 @@ def render_post(post: SavedPost, result: dict[str, Any], today: str) -> str:
         "author": author,
         "saved_at": post.saved_date,
         "collections": post.collections,
+        "theme": classify(post),
+        "hashtags": post.hashtags,
         "duration_s": source.get("duration"),
         "language": result.get("language"),
         "method": method,
@@ -181,6 +188,7 @@ L'en-tête YAML donne :
 - `shortcode` : le code du post Instagram ; `url` : le lien du post
 - `author` : le compte qui a publié le post
 - `saved_at` : le jour où il a été enregistré ; `collections` : les collections Instagram où il est rangé
+- `theme` : le thème deviné d'après la légende et les hashtags ; `hashtags` : les hashtags du post
 - `duration_s` : la durée de la vidéo en secondes ; `language` : la langue parlée
 - `method` : d'où vient le texte (`subtitles` sous-titres de la vidéo, `whisper` ou `gemini` transcription
   automatique, `post_text` pas de vidéo : seule la légende existe)
@@ -286,6 +294,23 @@ async def run_batch(
 # --------------------------------------------------------------------------- command line
 
 
+def clean_leftovers(max_age_s: float = 3600) -> int:
+    """Delete media folders left by a run that was killed (each reel normally cleans up its own)."""
+    import shutil
+    import tempfile
+    import time
+
+    removed = 0
+    for folder in Path(tempfile.gettempdir()).glob("transcript-*"):
+        try:
+            if folder.is_dir() and time.time() - folder.stat().st_mtime > max_age_s:
+                shutil.rmtree(folder, ignore_errors=True)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
 def _print_list(posts: list[SavedPost]) -> None:
     reels = sum(1 for post in posts if "/reel/" in post.url)
     print(f"{len(posts)} posts enregistrés trouvés ({reels} reels, {len(posts) - reels} autres posts).")
@@ -293,6 +318,23 @@ def _print_list(posts: list[SavedPost]) -> None:
         where = f"  [{', '.join(post.collections)}]" if post.collections else ""
         author = f"@{post.author}" if post.author else "?"
         print(f"{post.saved_date or 'sans date'}  {author:<24} {post.url}{where}")
+
+
+def _print_themes(posts: list[SavedPost]) -> None:
+    groups = by_theme(posts)
+    print(f"{len(posts)} posts enregistrés, classés d'après leur légende, leurs hashtags et leur auteur :")
+    for theme, items in sorted(groups.items(), key=lambda item: -len(item[1])):
+        print(f"{len(items):6}  {theme:<16} {LABELS[theme]}")
+    print("Pour n'en garder que certains : --only ia-code,cybersecurite")
+
+
+def _parse_only(value: str) -> list[str]:
+    themes = [part.strip() for part in value.split(",") if part.strip()]
+    unknown = [theme for theme in themes if theme not in THEMES and theme != OTHER]
+    if unknown:
+        raise argparse.ArgumentTypeError(
+            f"thème inconnu : {', '.join(unknown)}. Thèmes possibles : {', '.join([*THEMES, OTHER])}")
+    return themes
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -303,21 +345,47 @@ def main(argv: Optional[list[str]] = None) -> int:
         prog="python -m app.batch",
         description="Transcrit tous les posts d'un export Instagram « Enregistrements » en fichiers Markdown.",
     )
-    parser.add_argument("export", help="le .zip de l'export Instagram, son dossier dézippé ou saved_posts.json")
+    parser.add_argument("export", nargs="?", help="le .zip de l'export Instagram, son dossier dézippé ou saved_posts.json")
+    parser.add_argument("--inbox", action="store_true",
+                        help="ajoute les reels envoyés depuis l'iPhone (tickets ouverts du repo GitHub INBOX_REPO)")
     parser.add_argument("--out", default="transcripts", help="dossier de sortie (défaut : transcripts)")
     parser.add_argument("--list", action="store_true", help="affiche les posts trouvés sans rien télécharger")
     parser.add_argument("--limit", type=int, help="traite au plus N posts (pour un essai)")
+    parser.add_argument("--themes", action="store_true", help="compte les posts par thème, sans rien télécharger")
+    parser.add_argument("--only", type=_parse_only, metavar="THEME,THEME",
+                        help="ne garde que ces thèmes (voir --themes), par exemple ia-code,cybersecurite")
     parser.add_argument("--delay", type=float, default=6.0,
                         help="pause en secondes entre deux posts, plus un peu de hasard (défaut : 6)")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
-    try:
-        posts = read_export(Path(args.export))
-    except ExportError as exc:
-        print(exc, file=sys.stderr)
-        return 1
+    if not args.export and not args.inbox:
+        parser.error("donne le fichier de l'export, ou --inbox pour les liens envoyés depuis le téléphone")
+    posts: list[SavedPost] = []
+    issue_numbers: dict[str, list[int]] = {}
+    if args.export:
+        try:
+            posts = read_export(Path(args.export))
+        except ExportError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        if args.themes:
+            _print_themes(posts)
+            return 0
+        if args.only:
+            posts = [post for post in posts if classify(post) in args.only]
+            print(f"{len(posts)} posts gardés pour les thèmes : {', '.join(args.only)}.", flush=True)
+    if args.inbox:
+        try:
+            sent, issue_numbers = read_inbox(get_settings())
+        except UserError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        known = {post.shortcode for post in posts}
+        sent = [post for post in sent if post.shortcode not in known]
+        print(f"{len(sent)} reels envoyés depuis le téléphone.", flush=True)
+        posts = sorted([*posts, *sent], key=lambda post: post.saved_at or 0, reverse=True)
     if args.list:
         _print_list(posts)
         return 0
@@ -330,10 +398,19 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("Attention : pas de INSTAGRAM_COOKIES dans .env. Instagram demande souvent d'être connecté, "
               "beaucoup de posts risquent d'échouer.", file=sys.stderr)
 
+    clean_leftovers()
     out_dir = Path(args.out)
     print(f"{len(posts)} posts dans l'export. Sortie : {out_dir.resolve()}", flush=True)
     summary = asyncio.run(run_batch(posts, out_dir, settings, delay=args.delay, limit=args.limit,
                                     log=lambda line: print(line, flush=True)))
+    if issue_numbers:
+        done = {code for code, entry in load_state(out_dir / STATE_FILE)["posts"].items() if entry.get("status") == "done"}
+        try:
+            closed = close_done(settings, issue_numbers, done)
+            if closed:
+                print(f"{closed} tickets fermés dans la liste du téléphone.")
+        except UserError as exc:
+            print(f"Attention : {exc}", file=sys.stderr)
     print(f"Terminé : {summary.done} transcrits, {summary.failed} en échec, {summary.skipped} déjà faits ou abandonnés.")
     if summary.stopped:
         print(f"Arrêt après {MAX_CONSECUTIVE_FAILURES} échecs d'affilée. Dernière erreur : {summary.stopped}\n"
