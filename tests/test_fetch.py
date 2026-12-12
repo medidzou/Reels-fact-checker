@@ -236,3 +236,43 @@ def test_meta_tags_parsing():
     page = '<meta content="Titre &amp; co" property="og:title"><meta property="og:description" content="Le texte">'
     assert fetch._meta(page, "og:description") == "Le texte"
     assert fetch._meta(page, "og:title") == "Titre & co"
+
+
+def _record_cookies(monkeypatch, refuse_visitor):
+    tries = []
+    original = FakeYDL.extract_info
+
+    def extract_info(self, url, download=False):
+        tries.append("cookiefile" in self.opts)
+        if "cookiefile" in self.opts or refuse_visitor is False:
+            return original(self, url, download)
+        raise yt_dlp.utils.DownloadError("ERROR: [Instagram] abc: login required")
+
+    monkeypatch.setattr(FakeYDL, "extract_info", extract_info)
+    monkeypatch.setattr(fetch, "instagram_embed_media", lambda url, workdir: None)
+    return tries
+
+
+def test_instagram_is_read_without_the_cookie(tmp_path, settings, monkeypatch):
+    settings.instagram_cookies = "abc123"
+    FakeYDL.info = video_info()
+    tries = _record_cookies(monkeypatch, refuse_visitor=False)
+    result = fetch.fetch_source(Source("https://www.instagram.com/reel/abc/", "instagram"), str(tmp_path), settings)
+    assert result.audio_path and tries == [False]
+
+
+def test_instagram_uses_the_cookie_when_a_visitor_is_refused(tmp_path, settings, monkeypatch):
+    settings.instagram_cookies = "abc123"
+    FakeYDL.info = video_info()
+    tries = _record_cookies(monkeypatch, refuse_visitor=True)
+    result = fetch.fetch_source(Source("https://www.instagram.com/reel/abc/", "instagram"), str(tmp_path), settings)
+    assert result.audio_path and tries == [False, True]
+
+
+def test_expired_instagram_cookie_keeps_the_first_error(tmp_path, settings, monkeypatch):
+    settings.instagram_cookies = "abc123"
+    FakeYDL.extract_error = "ERROR: [Instagram] abc: Failed to parse JSON"
+    tries = _record_cookies(monkeypatch, refuse_visitor=True)
+    with pytest.raises(UserError, match="sans connexion"):
+        fetch.fetch_source(Source("https://www.instagram.com/reel/abc/", "instagram"), str(tmp_path), settings)
+    assert tries == [False, True]

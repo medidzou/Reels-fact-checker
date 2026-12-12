@@ -328,8 +328,21 @@ def fetch_source(source: Source, workdir: str, settings: Settings) -> FetchResul
     2. otherwise the audio track, downloaded for transcription;
     3. for posts without media, the text of the post.
     """
-    result = FetchResult(platform=source.platform, url=source.url)
     cookies = cookie_file(settings, workdir, source.platform)
+    if source.platform != "instagram" or not cookies:
+        return _fetch(source, workdir, settings, cookies)
+    # Public reels need no login, and an expired session makes Instagram refuse them: visitor first.
+    try:
+        return _fetch(source, workdir, settings, None)
+    except UserError as refused:
+        try:
+            return _fetch(source, workdir, settings, cookies)
+        except UserError:
+            raise refused from None
+
+
+def _fetch(source: Source, workdir: str, settings: Settings, cookies: Optional[str]) -> FetchResult:
+    result = FetchResult(platform=source.platform, url=source.url)
     log = _QuietLogger()
 
     with yt_dlp.YoutubeDL(_ydl_opts(workdir, cookies, log)) as ydl:

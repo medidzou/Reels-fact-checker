@@ -1,6 +1,6 @@
 """Transcribe every post of an Instagram "saved" export into one Markdown file each.
 
-Run it from the project folder, with GROQ_API_KEY / GEMINI_API_KEY and INSTAGRAM_COOKIES in .env:
+Run it from the project folder, with GROQ_API_KEY / GEMINI_API_KEY in .env:
 
     python -m app.batch exports/instagram.zip --list      # what the export holds, nothing downloaded
     python -m app.batch exports/instagram.zip --themes    # how many posts per theme
@@ -38,7 +38,7 @@ from app.sources import parse_source
 from app.themes import LABELS, OTHER, THEMES, by_theme, classify
 
 MAX_ATTEMPTS = 3              # a post that failed this many times is left aside
-MAX_CONSECUTIVE_FAILURES = 5  # Instagram blocking, expired cookie or daily quota: stop and resume later
+MAX_CONSECUTIVE_FAILURES = 5  # Instagram blocking or daily quota: stop and resume later
 PREVIEW_CHARS = 90
 STATE_FILE = "state.json"
 MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -394,9 +394,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not (settings.groq_api_key.strip() or settings.gemini_api_key.strip()):
         print("Aucune clé de transcription : remplis GROQ_API_KEY ou GEMINI_API_KEY dans le fichier .env.", file=sys.stderr)
         return 1
-    if not (settings.instagram_cookies.strip() or settings.cookies_file.strip()):
-        print("Attention : pas de INSTAGRAM_COOKIES dans .env. Instagram demande souvent d'être connecté, "
-              "beaucoup de posts risquent d'échouer.", file=sys.stderr)
 
     clean_leftovers()
     out_dir = Path(args.out)
@@ -414,7 +411,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(f"Terminé : {summary.done} transcrits, {summary.failed} en échec, {summary.skipped} déjà faits ou abandonnés.")
     if summary.stopped:
         print(f"Arrêt après {MAX_CONSECUTIVE_FAILURES} échecs d'affilée. Dernière erreur : {summary.stopped}\n"
-              "Vérifie le cookie Instagram et les quotas, puis relance la même commande : elle reprend où elle en était.")
+              "Instagram bloque peut-être, ou un quota est atteint. Relance la même commande plus tard : elle reprend où elle en était.")
         return 2
     return 0
 

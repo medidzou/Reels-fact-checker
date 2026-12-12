@@ -50,7 +50,7 @@ Sur le plan gratuit, le service s'endort après 15 min sans visite. La première
 | `TELEGRAM_BOT_TOKEN` | Active le bot Telegram (facultatif). |
 | `TELEGRAM_ALLOWED_USERS` | Identifiants Telegram autorisés, séparés par des virgules. Le bot donne ton identifiant si tu n'es pas dans la liste. |
 | `COOKIES_FILE` | Fichier cookies.txt (format Netscape) pour les contenus qui exigent une connexion. Sur Render : *Secret Files*, chemin `/etc/secrets/cookies.txt`. |
-| `INSTAGRAM_COOKIES` | Alternative pour Instagram : la valeur du cookie `sessionid`. |
+| `INSTAGRAM_COOKIES` | Facultatif : la valeur du cookie Instagram `sessionid`. Les reels publics passent sans ; il ne sert que si Instagram refuse un visiteur. |
 | `MAX_UPLOAD_MB`, `MAX_DURATION_MIN` | Limites (25 Mo, 60 min par défaut ; une vidéo plus longue passe si elle a des sous-titres). |
 | `GROQ_WHISPER_MODELS`, `GEMINI_MODELS` | Modèles essayés dans l'ordre, séparés par des virgules. |
 
@@ -81,7 +81,7 @@ L'app tourne sur http://localhost:8000. Sans ffmpeg installé, `static-ffmpeg` e
 Pour transformer tous les posts que tu as enregistrés sur Instagram en fichiers Markdown, un par post, qu'un agent peut ensuite lire :
 
 1. Demande tes données à Instagram : Espace Comptes → Vos informations et autorisations → Télécharger vos informations → ton compte → Certaines de vos informations → **Enregistrements** → Télécharger sur l'appareil, période « Depuis le début », format **JSON**. Range le .zip reçu dans `exports\`.
-2. Dans `.env`, remplis `GROQ_API_KEY` et/ou `GEMINI_API_KEY`, et `INSTAGRAM_COOKIES` (le `sessionid` d'une session Instagram connectée).
+2. Dans `.env`, remplis `GROQ_API_KEY` et/ou `GEMINI_API_KEY`. Pas besoin de cookie Instagram pour les reels publics.
 3. Lance :
 
 ```powershell
