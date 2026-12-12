@@ -109,7 +109,7 @@ def _yaml(value: Any) -> str:
 
 def render_post(post: SavedPost, result: dict[str, Any], today: str) -> str:
     source = result.get("source") or {}
-    author = source.get("author") or post.author
+    author = post.author or source.get("author")
     method = result.get("method")
     transcript = (result.get("transcript") or "").strip()
     caption = (result.get("caption") or post.caption or "").strip()
@@ -278,7 +278,7 @@ async def run_batch(
                 (out_dir / file).write_text(render_post(post, result, today), encoding="utf-8")
                 source = result.get("source") or {}
                 text = result.get("transcript") or result.get("caption") or ""
-                entry.update(status="done", error=None, file=file, author=source.get("author") or post.author,
+                entry.update(status="done", error=None, file=file, author=post.author or source.get("author"),
                              preview=preview(text), method=result.get("method"), updated_at=today)
                 summary.done += 1
                 duration = f", {source['duration']} s" if source.get("duration") else ""
